@@ -14,9 +14,9 @@ requires-python = ">=3.10,<3.13"
 keywords = ["tts", "text-to-speech", "melotts", "NPU", "inference", "mobilint", "mblt", "aries", "regulus"]
 dependencies = [
     "mblt-npu-python>=0.1.0",
-    "mobilint-qb-runtime>=1.4.0",
-    # The Mobilint BERT used for prosody features loads through the transformers-mblt integration.
-    "transformers-mblt>=0.0.0",
+    "mobilint-qb-runtime>=1.6.0",
+    # The bundled BERT uses MobilintBertEmbeddingModel, shipped in 0.8.0.
+    "transformers-mblt>=0.8.0",
     "torch>=2.4.1",
     "numpy>=1.26.0",
     "huggingface-hub",

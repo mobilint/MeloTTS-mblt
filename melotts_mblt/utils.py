@@ -64,7 +64,16 @@ class DataHParams(HParamsBase):
 
 class ModelHParams(HParamsBase):
     def __init__(self, **kwargs):
-        self.bert_model_id: str = kwargs['bert_model_id'] # type: ignore
+        self.mxq_layout: str | None = kwargs.get('mxq_layout')
+        if 'mxq_layout' not in kwargs:
+            if 'bert_mxq_path' in kwargs or 'bert_subfolder' in kwargs:
+                raise ValueError('Bundled BERT files require model.mxq_layout=bucketed-v1')
+            self.bert_model_id: str = kwargs['bert_model_id']
+        elif self.mxq_layout == 'bucketed-v1':
+            self.bert_mxq_path: str = kwargs['bert_mxq_path']
+            self.bert_subfolder: str = kwargs['bert_subfolder']
+        else:
+            raise ValueError(f'Unsupported MeloTTS MXQ layout: {self.mxq_layout!r}')
         self.dev_no: int = kwargs.get('dev_no', 0)
         self.target_core: str = kwargs['target_core']
         self.target_device: str = kwargs.get('target_device', 'aries-rb')
