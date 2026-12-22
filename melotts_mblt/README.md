@@ -123,8 +123,9 @@ finally:
 To use a local copy of the `bucketed-v1` bundle without contacting the Hub or executing Hub code, pass its
 `config.json` as `config_path` and set `local_files_only=True` and `trust_remote_code=False`. Keep the three MXQs,
 `checkpoint.pth` and the `bert/` host assets beside that configuration. The English bundle runs on `aries-rb`,
-with speaker 0 and `sdp_ratio=0.2` fixed by compilation. A segment over 600 blank-inclusive phones or 2,000
-frames raises an error; split the text or increase `speed` for a frame overflow.
+with speaker 0 and `sdp_ratio=0.2` fixed by compilation. Synthesis chooses the smallest fitting bucket from each
+MXQ’s input shapes for blank-inclusive phones and decoded frames, respectively. If none fits, split the text or
+increase `speed` for a frame overflow.
 
 The English bundle's MeloTTS checkpoint is derived from the MIT-licensed MeloTTS English v3 checkpoint, and its
 BERT files and MXQ are derived from the Apache-2.0-licensed `google-bert/bert-base-uncased`. Those model notices

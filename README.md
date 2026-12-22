@@ -59,8 +59,8 @@ when the new repository is absent (or not cached in local-only mode). Legacy Eng
 for Korean.
 
 These `TTS(...)` arguments select the NPU: `dev_no`, `target_core`, `target_device`, `encoder_mxq_path`, and
-`decoder_mxq_path`. The bundle refuses a segment above 600 phones or 2,000 decoded frames rather than cutting it.
-The [API reference](melotts_mblt/README.md) explains how to run a local bundle.
+`decoder_mxq_path`. The bundle reads its phone and frame limits from the loaded MXQs and refuses a segment
+that does not fit rather than cutting it. The [API reference](melotts_mblt/README.md) explains how to run a local bundle.
 
 ## Command line
 

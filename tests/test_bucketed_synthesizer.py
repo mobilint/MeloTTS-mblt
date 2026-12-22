@@ -19,12 +19,13 @@ def synthesize(monkeypatch: pytest.MonkeyPatch):
         def __init__(self, mxq_path: str, **_target):
             self.part = Path(mxq_path).stem
             self.mxq_model = self
+            # Deliberately use a different inventory from the English bundle, in nonascending order.
             if self.part == "trn0":
                 self.variants = [
-                    [(1, size, 2), (1, size, 3), (1, 1, size), (1, size, 1), (1, size, 1)] for size in (200, 400, 600)
+                    [(1, size, 2), (1, size, 3), (1, 1, size), (1, size, 1), (1, size, 1)] for size in (510, 160, 320)
                 ]
             else:
-                self.variants = [[(1, 2, size), (1, 1, size)] for size in (600, 1200, 2000)]
+                self.variants = [[(1, 2, size), (1, 1, size)] for size in (2100, 1024, 512, 1536)]
 
         def create(self):
             pass
@@ -91,13 +92,15 @@ def synthesize(monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize(
     ("phones", "frames", "phone_bucket", "frame_bucket"),
     [
-        (199, 599, 200, 600),
-        (200, 600, 200, 600),
-        (201, 601, 400, 1200),
-        (399, 1199, 400, 1200),
-        (400, 1200, 400, 1200),
-        (401, 1201, 600, 2000),
-        (600, 2000, 600, 2000),
+        (159, 511, 160, 512),
+        (160, 512, 160, 512),
+        (161, 513, 320, 1024),
+        (319, 1023, 320, 1024),
+        (320, 1024, 320, 1024),
+        (321, 1025, 510, 1536),
+        (510, 1536, 510, 1536),
+        (510, 1537, 510, 2100),
+        (510, 2100, 510, 2100),
     ],
 )
 def test_bucketed_inference_pads_and_trims_without_dropping_valid_data(
@@ -123,7 +126,7 @@ def test_bucketed_inference_pads_and_trims_without_dropping_valid_data(
 
 @pytest.mark.parametrize(
     ("phones", "frames", "error", "called_parts"),
-    [(601, 601, "601 phones", []), (100, 2001, "2001 frames", ["trn0"])],
+    [(511, 511, r"511 phones.*\(510\)", []), (100, 2101, r"2101 frames.*\(2100\)", ["trn0"])],
 )
 def test_bucketed_inference_rejects_overflow_before_the_affected_mxq(synthesize, phones, frames, error, called_parts):
     run, calls = synthesize
