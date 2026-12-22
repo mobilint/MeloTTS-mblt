@@ -5,6 +5,7 @@ import pytest
 
 from melotts_mblt import api as melo_api
 from melotts_mblt.api import TTS
+from melotts_mblt.utils import ModelHParams
 from tests.pipe_teardown import pipe_fixture
 
 LANGUAGES = (
@@ -65,11 +66,7 @@ def test_tts_forwards_target_device_to_synthesizer_and_bert(
 ) -> None:
     """Use an override first, otherwise retain the config's MeloTTS board."""
 
-    class AttrDict(dict):
-        __getattr__ = dict.__getitem__
-        __setattr__ = dict.__setitem__
-
-    model_config = AttrDict(
+    model_config = ModelHParams(
         dev_no=0,
         target_core="0:0",
         encoder_mxq_path="encoder.mxq",

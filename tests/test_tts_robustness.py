@@ -12,6 +12,7 @@ import torch
 from melotts_mblt import api as melo_api
 from melotts_mblt import download_utils
 from melotts_mblt.api import TTS
+from melotts_mblt.utils import ModelHParams
 
 
 def _bare_tts(max_tokens: int = 10) -> TTS:
@@ -135,14 +136,8 @@ def _patch_tts_init(
     """Replace config, checkpoint, synthesizer, tokenizer, BERT, and MXQ resolution with recording fakes."""
     seen: dict[str, object] = {"resolved": [], "synth": None, "bert_kwargs": None, "bert": None}
 
-    class _ModelHParams(dict):
-        """``hps.model`` stand-in: attribute access plus ``**`` unpacking, like ``HParams``."""
-
-        __getattr__ = dict.__getitem__
-        __setattr__ = dict.__setitem__
-
     hps = types.SimpleNamespace(
-        model=_ModelHParams(
+        model=ModelHParams(
             dev_no=0,
             target_core="0:0",
             encoder_mxq_path="enc.mxq",
