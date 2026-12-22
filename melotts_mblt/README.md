@@ -9,7 +9,7 @@ Currently supported languages include:
 
 | Language | Link |
 | --- | --- |
-| English (American) | [Link](https://huggingface.co/mobilint/MeloTTS-English-v3) |
+| English (American) | `mobilint/MeloTTS-English-v3-aries-rb` when available on `aries-rb`; [legacy](https://huggingface.co/mobilint/MeloTTS-English-v3) otherwise |
 | Korean | [Link](https://huggingface.co/mobilint/MeloTTS-Korean) |
 
 ## Usage
@@ -117,6 +117,18 @@ try:
 finally:
     model.dispose()  # release the NPU backends
 ```
+
+#### Local English bundle
+
+To use a local copy of the `bucketed-v1` bundle without contacting the Hub or executing Hub code, pass its
+`config.json` as `config_path` and set `local_files_only=True` and `trust_remote_code=False`. Keep the three MXQs,
+`checkpoint.pth` and the `bert/` host assets beside that configuration. The English bundle runs on `aries-rb`,
+with speaker 0 and `sdp_ratio=0.2` fixed by compilation. A segment over 600 blank-inclusive phones or 2,000
+frames raises an error; split the text or increase `speed` for a frame overflow.
+
+The English bundle's MeloTTS checkpoint is derived from the MIT-licensed MeloTTS English v3 checkpoint, and its
+BERT files and MXQ are derived from the Apache-2.0-licensed `google-bert/bert-base-uncased`. Those model notices
+belong to the bundle; they do not change this Python package's source license.
 
 ## Original Authors
 

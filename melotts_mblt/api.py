@@ -15,8 +15,10 @@ from .download_utils import (
     LANG_TO_HF_REPO_ID,
     load_or_download_config,
     load_or_download_model,
+    resolve_bundled_model_paths,
     resolve_local_bert_mxq,
     resolve_local_mxq,
+    resolve_snapshot_mxq,
 )
 from .models import MobilintSynthesizerTrn
 from .split_utils import split_sentence
@@ -76,9 +78,16 @@ class TTS(nn.Module):
         if "cuda" in device:
             assert torch.cuda.is_available()
 
-        # config_path = 
-        hps = load_or_download_config(language, config_path=config_path, local_files_only=local_files_only)
-        
+        hps = load_or_download_config(
+            language, config_path=config_path, local_files_only=local_files_only, target_device=target_device
+        )
+        if getattr(hps.model, "mxq_layout", None) == "bucketed-v1":
+            self._load_bucketed_bundle(
+                language, device, hps, local_files_only, ckpt_path,
+                dev_no, target_core, target_device, encoder_mxq_path, decoder_mxq_path,
+            )
+            return
+
         if dev_no is not None:
             hps.model.dev_no = dev_no
         
@@ -98,10 +107,22 @@ class TTS(nn.Module):
         )
         hps.model.target_device = resolved_target_device
 
-        if local_files_only:
+        repo_id = LANG_TO_HF_REPO_ID[language]
+        config_source = getattr(hps, "config_source", None)
+        if config_source is not None:
+            # The renamed repository still has legacy files. Pin all synthesizer files to its config revision.
+            repo_id = config_source.repo_id
+            hps.model.encoder_mxq_path = resolve_snapshot_mxq(
+                config_source, hps.model.encoder_mxq_path, encoder_mxq_path, local_files_only=local_files_only
+            )
+            hps.model.decoder_mxq_path = resolve_snapshot_mxq(
+                config_source, hps.model.decoder_mxq_path, decoder_mxq_path, local_files_only=local_files_only
+            )
+            if ckpt_path is None:
+                ckpt_path = str(config_source.artifact_path("checkpoint.pth", local_files_only=local_files_only))
+        elif local_files_only:
             # mblt_npu downloads a missing MXQ from the Hub; resolve both synthesizer MXQs from the cache first so
             # local_files_only never reaches the network (LocalEntryNotFoundError when they are not cached).
-            repo_id = LANG_TO_HF_REPO_ID[language]
             hps.model.encoder_mxq_path = resolve_local_mxq(repo_id, hps.model.encoder_mxq_path)
             hps.model.decoder_mxq_path = resolve_local_mxq(repo_id, hps.model.decoder_mxq_path)
 
@@ -118,7 +139,7 @@ class TTS(nn.Module):
             n_speakers=hps.data.n_speakers,
             num_tones=num_tones,
             num_languages=num_languages,
-            name_or_path=LANG_TO_HF_REPO_ID[language],
+            name_or_path=repo_id,
             **hps.model,
         )
 
@@ -166,6 +187,51 @@ class TTS(nn.Module):
     
         except BaseException:
             # Checkpoint, tokenizer, or BERT loading failed after the synthesizer's NPU backends were created.
+            self.dispose()
+            raise
+
+    def _load_bucketed_bundle(self, language, device, hps, local_files_only, ckpt_path,
+                              dev_no, target_core, target_device, encoder_mxq_path, decoder_mxq_path):
+        from transformers_mblt.models.bert.modeling_bert import MobilintBertEmbeddingModel
+
+        from .bucketed_synthesizer import BucketedSynthesizer
+
+        if language != "EN_NEWEST" or (target_device or hps.model.target_device) != "aries-rb":
+            raise ValueError("The bucketed-v1 bundle supports only EN_NEWEST on aries-rb")
+        if dev_no is not None:
+            hps.model.dev_no = dev_no
+        if target_core is not None:
+            hps.model.target_core = target_core
+        hps.model.target_device = "aries-rb"
+        paths = resolve_bundled_model_paths(
+            hps, local_files_only=local_files_only, checkpoint_override=ckpt_path,
+            encoder_override=encoder_mxq_path, decoder_override=decoder_mxq_path,
+        )
+        self.hps = hps
+        self.symbol_to_id = {symbol: i for i, symbol in enumerate(hps.symbols)}
+        self.device = device
+        self.language = "EN"
+        bert_directory = str(paths.bert_directory)
+        self.tokenizer = AutoTokenizer.from_pretrained(bert_directory, local_files_only=True)
+        self.model = BucketedSynthesizer(hps, paths.encoder_mxq, paths.decoder_mxq)
+        try:
+            checkpoint = torch.load(paths.checkpoint, map_location="cpu", weights_only=True)
+            self.model.load_state_dict(checkpoint["model"], strict=True)
+            self.model.to(device).eval()
+            self.bert, loading = MobilintBertEmbeddingModel.from_pretrained(
+                bert_directory,
+                local_files_only=True,
+                output_loading_info=True,
+                dev_no=hps.model.dev_no,
+                target_cores=[hps.model.target_core],
+                target_device=hps.model.target_device,
+                core_mode="single",
+                mxq_path=str(paths.bert_mxq),
+            )
+            if loading["missing_keys"] or loading["unexpected_keys"] or loading["mismatched_keys"]:
+                raise ValueError(f"Bundled BERT embedding checkpoint does not match its config: {loading}")
+            self.bert.to(device).eval()
+        except BaseException:
             self.dispose()
             raise
 

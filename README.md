@@ -49,13 +49,18 @@ finally:
     model.dispose()  # release the NPU backends
 ```
 
-`trust_remote_code=True` lets the Mobilint BERT prosody encoder load its Hub remote code; the `melotts-mblt` CLI and
-WebUI pass it for you. Use `language="KR"` with speaker `"KR"` for Korean. Each language downloads its model from the Mobilint Hugging Face
-organization: [`mobilint/MeloTTS-English-v3`](https://huggingface.co/mobilint/MeloTTS-English-v3) and
-[`mobilint/MeloTTS-Korean`](https://huggingface.co/mobilint/MeloTTS-Korean).
+On `aries-rb`, `EN_NEWEST` prefers `mobilint/MeloTTS-English-v3-aries-rb` when available. Its `bucketed-v1` bundle
+has its own BERT MXQ, tokenizer and host embeddings, and does not execute Hub remote code. If that repository
+still serves the legacy config, the legacy synthesizer files come from the same revision as that config. The
+original [`mobilint/MeloTTS-English-v3`](https://huggingface.co/mobilint/MeloTTS-English-v3) remains the fallback
+when the new repository is absent (or not cached in local-only mode). Legacy English and
+[`mobilint/MeloTTS-Korean`](https://huggingface.co/mobilint/MeloTTS-Korean) still use a separate BERT repository;
+`trust_remote_code=True` enables that path. The CLI and WebUI pass it for you. Use `language="KR"` and speaker `"KR"`
+for Korean.
 
 These `TTS(...)` arguments select the NPU: `dev_no`, `target_core`, `target_device`, `encoder_mxq_path`, and
-`decoder_mxq_path`. The [API reference](melotts_mblt/README.md) has more examples.
+`decoder_mxq_path`. The bundle refuses a segment above 600 phones or 2,000 decoded frames rather than cutting it.
+The [API reference](melotts_mblt/README.md) explains how to run a local bundle.
 
 ## Command line
 

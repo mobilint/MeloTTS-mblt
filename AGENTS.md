@@ -57,12 +57,13 @@ Ownership boundary:
 
 ## NPU and Model Contract
 
-- `TTS(language, ...)` downloads `mobilint/MeloTTS-English-v3` (`EN_NEWEST`) or `mobilint/MeloTTS-Korean` (`KR`) and
-  runs the synthesizer MXQs through `mblt_npu.MobilintNPUBackend`. `dev_no`, `target_core`, `target_device`, and
-  `encoder_mxq_path` / `decoder_mxq_path` override the config, and `target_device` is forwarded to both the
-  synthesizer and the BERT encoder.
-- The BERT encoder is a `mobilint/*` Hub repository with remote code, so `TTS` needs `trust_remote_code=True` (the CLI
-  and WebUI pass it). Keep that documented in every Python example.
+- On `aries-rb`, `TTS(language="EN_NEWEST", ...)` prefers the `mobilint/MeloTTS-English-v3-aries-rb` bundle and
+  falls back to `mobilint/MeloTTS-English-v3` if the preferred repository is absent. `KR` keeps using
+  `mobilint/MeloTTS-Korean`. The synthesizer MXQs run through `mblt_npu.MobilintNPUBackend`.
+- `dev_no`, `target_core`, `target_device`, and `encoder_mxq_path` / `decoder_mxq_path` override the config. The
+  device is forwarded to both the synthesizer and the BERT encoder.
+- The `bucketed-v1` bundle uses `transformers-mblt`'s local `MobilintBertEmbeddingModel`. Legacy models use a
+  separate BERT Hub repository and may require `trust_remote_code=True` (the CLI and WebUI pass it).
 - Always `dispose()` a `TTS` when done; tests use `tests/pipe_teardown.py::pipe_fixture` for that.
 
 ## CLI Contract
