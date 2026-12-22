@@ -7,12 +7,9 @@ import torch
 from mblt_npu import MobilintNPUBackend
 from torch import nn
 
-_PHONE_BUCKETS = (200, 400, 600)
-_FRAME_BUCKETS = (600, 1200, 2000)
-
 
 class _BucketedMxq:
-    def __init__(self, path: Path, buckets: tuple[int, ...], length_axis: int, input_count: int, **npu_target):
+    def __init__(self, path: Path, length_axis: int, input_count: int, **npu_target):
         backend = MobilintNPUBackend(mxq_path=str(path), core_mode="single", **npu_target)
         try:
             backend.create()
@@ -20,17 +17,28 @@ class _BucketedMxq:
             self.shapes = {}
             for index in range(model.get_num_model_variants()):
                 shapes = model.get_model_variant_handle(index).get_model_input_shape()
-                bucket = shapes[0][length_axis]
-                if bucket in self.shapes or len(shapes) != input_count:
+                if len(shapes) != input_count or not -len(shapes[0]) <= length_axis < len(shapes[0]):
                     raise ValueError(f"Invalid {path.name} input shapes: {shapes}")
+                bucket = shapes[0][length_axis]
+                if bucket <= 0 or bucket in self.shapes:
+                    raise ValueError(f"Invalid or duplicate {path.name} bucket length: {bucket}")
                 self.shapes[bucket] = shapes
-            if tuple(sorted(self.shapes)) != buckets:
-                raise ValueError(f"Expected {path.name} buckets {buckets}, got {sorted(self.shapes)}")
+            if not self.shapes:
+                raise ValueError(f"No bucket variants found in {path.name}")
+            self.bucket_lengths = tuple(sorted(self.shapes))
             backend.launch()
         except BaseException:
             backend.dispose()
             raise
         self.backend = backend
+
+    def select_bucket(self, length: int, unit: str) -> int:
+        for bucket in self.bucket_lengths:
+            if length <= bucket:
+                return bucket
+        raise ValueError(
+            f"{length} {unit} exceed the largest MeloTTS bucket ({self.bucket_lengths[-1]}); shorten the input"
+        )
 
     def infer(self, bucket: int, arrays: list[np.ndarray], output_count: int) -> list[np.ndarray]:
         feed = [
@@ -41,13 +49,6 @@ class _BucketedMxq:
         if outputs is None or len(outputs) != output_count:
             raise RuntimeError(f"The {bucket}-length MXQ did not return {output_count} outputs")
         return [np.asarray(output, dtype=np.float32) for output in outputs]
-
-
-def _select_bucket(length: int, buckets: tuple[int, ...], unit: str) -> int:
-    for bucket in buckets:
-        if length <= bucket:
-            return bucket
-    raise ValueError(f"{length} {unit} exceed the largest MeloTTS bucket ({buckets[-1]}); shorten the input")
 
 
 def _keep_mask(length: int, bucket: int) -> np.ndarray:
@@ -84,9 +85,9 @@ class BucketedSynthesizer(nn.Module):
             target_device=hps.model.target_device,
             target_cores=[hps.model.target_core],
         )
-        self.trn0 = _BucketedMxq(encoder_path, _PHONE_BUCKETS, -2, 5, **npu_target)
+        self.trn0 = _BucketedMxq(encoder_path, -2, 5, **npu_target)
         try:
-            self.trn1 = _BucketedMxq(decoder_path, _FRAME_BUCKETS, -1, 2, **npu_target)
+            self.trn1 = _BucketedMxq(decoder_path, -1, 2, **npu_target)
         except BaseException:
             self.trn0.backend.dispose()
             raise
@@ -98,7 +99,7 @@ class BucketedSynthesizer(nn.Module):
         if sid.item() != 0 or sdp_ratio != 0.2:
             raise ValueError("Bundled MeloTTS MXQs require speaker 0 and sdp_ratio=0.2")
         phones = x.shape[1]
-        phone_bucket = _select_bucket(phones, _PHONE_BUCKETS, "phones")
+        phone_bucket = self.trn0.select_bucket(phones, "phones")
         rng = np.random.default_rng() if rng is None else rng
         sdp_noise = rng.standard_normal((1, 2, phones), dtype=np.float32) * np.float32(noise_scale_w)
         pad_phones = ((0, 0), (0, phone_bucket - phones), (0, 0))
@@ -118,7 +119,7 @@ class BucketedSynthesizer(nn.Module):
         frames = int(duration.sum(dtype=np.float64))
         if frames < 1:
             raise ValueError("Bundled MeloTTS duration has no frames; lower speed")
-        frame_bucket = _select_bucket(frames, _FRAME_BUCKETS, "frames")
+        frame_bucket = self.trn1.select_bucket(frames, "frames")
         duration = duration.astype(np.int64)
         mean = np.repeat(m_p[:, :, :phones], duration, axis=2)
         logs = np.repeat(logs_p[:, :, :phones], duration, axis=2)

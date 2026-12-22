@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.0.1
+
+Unreleased.
 
 - Support the English `aries-rb` bundle with embedded BERT and bucketed synthesis MXQs without Hub remote code.
 - Keep the existing English and Korean model loaders as legacy paths.
+- Read synthesis bucket sizes and limits from the loaded MXQ variants instead of requiring fixed sizes.
 
 ## 0.0.0
 
