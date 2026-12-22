@@ -6,7 +6,7 @@ import ``torch`` or ``transformers``.
 
 from typing import TYPE_CHECKING
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
 
 if TYPE_CHECKING:
     from .api import TTS
