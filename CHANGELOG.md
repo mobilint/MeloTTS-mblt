@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - Load a `bucketed-v1` bundle of any language with a text front end (English, Korean) from what its config declares:
   the target device, an optional `language`, and an optional `model.bert_files` list of host BERT files.
