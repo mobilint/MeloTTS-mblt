@@ -72,6 +72,8 @@ class ModelHParams(HParamsBase):
         elif self.mxq_layout == 'bucketed-v1':
             self.bert_mxq_path: str = kwargs['bert_mxq_path']
             self.bert_subfolder: str = kwargs['bert_subfolder']
+            # The host BERT files under ``bert_subfolder``; ``None`` means the default bundle file set.
+            self.bert_files: list[str] | None = kwargs.get('bert_files')
         else:
             raise ValueError(f'Unsupported MeloTTS MXQ layout: {self.mxq_layout!r}')
         self.dev_no: int = kwargs.get('dev_no', 0)
@@ -111,6 +113,8 @@ class HParams(HParamsBase):
         self.num_languages: int = kwargs.get('num_languages') # type: ignore
         self.num_tones: int = kwargs.get('num_tones') # type: ignore
         self.symbols: list[str] = kwargs.get('symbols') # type: ignore
+        # The text front end a bundle was built for ("EN", "KR"); ``None`` when the config does not declare it.
+        self.language: str | None = kwargs.get('language')
 
 
 def get_text_for_tts_infer(text, language_str, hps: HParams, device, symbol_to_id=None, tokenizer=None, bert=None):

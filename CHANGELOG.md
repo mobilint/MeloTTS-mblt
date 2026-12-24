@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Load a `bucketed-v1` bundle of any language with a text front end (English, Korean) from what its config declares:
+  the target device, an optional `language`, and an optional `model.bert_files` list of host BERT files.
+- On `aries-rb`, `KR` prefers the `mobilint/MeloTTS-Korean-aries-rb` bundle once it is published and otherwise keeps
+  using `mobilint/MeloTTS-Korean`.
+
 ## 0.1.0
 
 Unreleased.
