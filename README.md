@@ -53,7 +53,9 @@ On `aries-rb`, `EN_NEWEST` prefers `mobilint/MeloTTS-English-v3-aries-rb` when a
 has its own BERT MXQ, tokenizer and host embeddings, and does not execute Hub remote code. If that repository
 still serves the legacy config, the legacy synthesizer files come from the same revision as that config. The
 original [`mobilint/MeloTTS-English-v3`](https://huggingface.co/mobilint/MeloTTS-English-v3) remains the fallback
-when the new repository is absent (or not cached in local-only mode). Legacy English and
+when the new repository is absent, or when it is not cached and the Hub is unreachable or local-only mode is on
+(only an already cached original then loads; an unreachable Hub also warns). `KR` follows the same rule with
+`mobilint/MeloTTS-Korean-aries-rb`, which is not published yet. Legacy English and
 [`mobilint/MeloTTS-Korean`](https://huggingface.co/mobilint/MeloTTS-Korean) still use a separate BERT repository;
 `trust_remote_code=True` enables that path. The CLI and WebUI pass it for you. Use `language="KR"` and speaker `"KR"`
 for Korean.

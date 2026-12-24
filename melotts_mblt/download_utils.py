@@ -1,5 +1,6 @@
 import json
 import os
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,7 +15,12 @@ LANG_TO_HF_REPO_ID = {
     "KR": "mobilint/MeloTTS-Korean",
 }
 
-_ARIES_EN_REPO_ID = "mobilint/MeloTTS-English-v3-aries-rb"
+# The bundle repository preferred for a (language, target device); the legacy repository above is the fallback.
+BUNDLE_HF_REPO_ID = {
+    ("EN_NEWEST", "aries-rb"): "mobilint/MeloTTS-English-v3-aries-rb",
+    ("KR", "aries-rb"): "mobilint/MeloTTS-Korean-aries-rb",
+}
+# The host BERT files of a bundle whose config does not declare ``model.bert_files``.
 _BUNDLED_BERT_FILES = ("config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json", "vocab.txt")
 
 
@@ -43,24 +49,33 @@ def load_or_download_config(locale, config_path=None, local_files_only=False, ta
     repo_id = None
     if config_path is None:
         repo_id = LANG_TO_HF_REPO_ID[language]
-        if language == "EN_NEWEST" and target_device in (None, "aries-rb"):
+        bundle_repo_id = BUNDLE_HF_REPO_ID.get((language, target_device or "aries-rb"))
+        if bundle_repo_id is not None:
             try:
-                config_path = hf_hub_download(
-                    _ARIES_EN_REPO_ID, "config.json", local_files_only=local_files_only
-                )
+                config_path = hf_hub_download(bundle_repo_id, "config.json", local_files_only=local_files_only)
             except GatedRepoError:
                 raise
             except LocalEntryNotFoundError:
                 if not local_files_only:
-                    raise
+                    # The Hub is unreachable and the bundle is not cached: only an already cached legacy model loads.
+                    try:
+                        config_path = hf_hub_download(repo_id, "config.json", local_files_only=True)
+                    except LocalEntryNotFoundError:
+                        pass
+                    if config_path is None:
+                        raise
+                    warnings.warn(
+                        f"Could not reach {bundle_repo_id}; loading the cached legacy model {repo_id} instead.",
+                        stacklevel=2,
+                    )
             except RepositoryNotFoundError:
-                pass  # The bundled model has not been published; use the existing English repository.
+                pass  # The bundled model has not been published; use the legacy repository.
             else:
-                repo_id = _ARIES_EN_REPO_ID
+                repo_id = bundle_repo_id
         if config_path is None:
             config_path = hf_hub_download(repo_id, "config.json", local_files_only=local_files_only)
     hps = get_hparams_from_file(config_path)
-    if repo_id == _ARIES_EN_REPO_ID or hps.model.mxq_layout == "bucketed-v1":
+    if repo_id in BUNDLE_HF_REPO_ID.values() or hps.model.mxq_layout == "bucketed-v1":
         # A newly renamed repository may still serve the legacy config before the bundle is published.
         hps.config_source = _ModelConfigSource(Path(config_path).absolute().parent, repo_id)
     return hps
@@ -91,7 +106,7 @@ def resolve_bundled_model_paths(hps, *, local_files_only, checkpoint_override, e
         return path
 
     bert_subfolder = hps.model.bert_subfolder
-    for filename in _BUNDLED_BERT_FILES:
+    for filename in hps.model.bert_files or _BUNDLED_BERT_FILES:
         resolve(f"{bert_subfolder}/{filename}")
     return BundledModelPaths(
         checkpoint=overridden_path(checkpoint_override, "checkpoint.pth"),

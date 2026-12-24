@@ -22,7 +22,7 @@ from .download_utils import (
 )
 from .models import MobilintSynthesizerTrn
 from .split_utils import split_sentence
-from .text.cleaner import clean_text
+from .text.cleaner import clean_text, language_module_map
 
 
 def _describe_value(value):
@@ -196,13 +196,20 @@ class TTS(nn.Module):
 
         from .bucketed_synthesizer import BucketedSynthesizer
 
-        if language != "EN_NEWEST" or (target_device or hps.model.target_device) != "aries-rb":
-            raise ValueError("The bucketed-v1 bundle supports only EN_NEWEST on aries-rb")
+        # The bundle's MXQs are compiled for its declared device and its checkpoint for one text front end.
+        if target_device not in (None, hps.model.target_device):
+            raise ValueError(
+                f"This bucketed-v1 bundle runs on {hps.model.target_device}, not on {target_device}"
+            )
+        front_end_language = language.split("_")[0]
+        if front_end_language not in language_module_map:
+            raise ValueError(f"The bucketed-v1 bundle has no text front end for language {language!r}")
+        if hps.language not in (None, front_end_language):
+            raise ValueError(f"This bucketed-v1 bundle is for language {hps.language}, not {language!r}")
         if dev_no is not None:
             hps.model.dev_no = dev_no
         if target_core is not None:
             hps.model.target_core = target_core
-        hps.model.target_device = "aries-rb"
         paths = resolve_bundled_model_paths(
             hps, local_files_only=local_files_only, checkpoint_override=ckpt_path,
             encoder_override=encoder_mxq_path, decoder_override=decoder_mxq_path,
@@ -210,7 +217,7 @@ class TTS(nn.Module):
         self.hps = hps
         self.symbol_to_id = {symbol: i for i, symbol in enumerate(hps.symbols)}
         self.device = device
-        self.language = "EN"
+        self.language = front_end_language
         bert_directory = str(paths.bert_directory)
         self.tokenizer = AutoTokenizer.from_pretrained(bert_directory, local_files_only=True)
         self.model = BucketedSynthesizer(hps, paths.encoder_mxq, paths.decoder_mxq)

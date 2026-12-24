@@ -58,8 +58,10 @@ Ownership boundary:
 ## NPU and Model Contract
 
 - On `aries-rb`, `TTS(language="EN_NEWEST", ...)` prefers the `mobilint/MeloTTS-English-v3-aries-rb` bundle and
-  falls back to `mobilint/MeloTTS-English-v3` if the preferred repository is absent. `KR` keeps using
-  `mobilint/MeloTTS-Korean`. The synthesizer MXQs run through `mblt_npu.MobilintNPUBackend`.
+  falls back to `mobilint/MeloTTS-English-v3` if the preferred repository is absent, or to an already cached copy of
+  it (with a warning) if the bundle is not cached and the Hub is unreachable. `KR` does the same with
+  `mobilint/MeloTTS-Korean-aries-rb` and `mobilint/MeloTTS-Korean`. `download_utils.BUNDLE_HF_REPO_ID` is the one
+  table of bundle repositories; a bundle's language, device, and BERT files come from its config, not from code. The synthesizer MXQs run through `mblt_npu.MobilintNPUBackend`.
 - `dev_no`, `target_core`, `target_device`, and `encoder_mxq_path` / `decoder_mxq_path` override the config. The
   device is forwarded to both the synthesizer and the BERT encoder.
 - The `bucketed-v1` bundle uses `transformers-mblt`'s local `MobilintBertEmbeddingModel`. Legacy models use a

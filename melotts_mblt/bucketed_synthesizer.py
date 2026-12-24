@@ -1,4 +1,4 @@
-"""Host synthesis for the three-component ``bucketed-v1`` English MXQ bundle."""
+"""Host synthesis for the three-component ``bucketed-v1`` MXQ bundle."""
 
 from pathlib import Path
 
