@@ -104,7 +104,7 @@ def korean_bundle(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(modeling_bert, "MobilintBertEmbeddingModel", FakeBert)
     monkeypatch.setattr(melo_api.AutoTokenizer, "from_pretrained", lambda *args, **kwargs: object())
 
-    def load(language: str, **top_level) -> TTS:
+    def load(language: str, /, **top_level) -> TTS:
         config_path = _write_config(tmp_path, {**BUNDLE_MODEL, "bert_files": bert_files}, **top_level)
         return TTS(language=language, device="cpu", config_path=str(config_path))
 
