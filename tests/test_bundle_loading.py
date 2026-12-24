@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 import torch
-from huggingface_hub.errors import RepositoryNotFoundError
+from huggingface_hub.errors import LocalEntryNotFoundError, RepositoryNotFoundError
 
 from melotts_mblt import api as melo_api
 from melotts_mblt import bucketed_synthesizer, download_utils
@@ -63,6 +63,22 @@ def test_config_comes_from_the_language_bundle_repository_or_its_legacy_fallback
     config_source = getattr(hps, "config_source", None)
     assert (config_source.repo_id if config_source else "mobilint/MeloTTS-Korean") == expected_repo_id
     assert hps.model.mxq_layout == ("bucketed-v1" if expected_repo_id.endswith("-aries-rb") else None)
+
+
+def test_unreachable_hub_loads_the_cached_legacy_model_when_the_bundle_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fake_download(repo_id, filename, **_kwargs):
+        if repo_id.endswith("-aries-rb"):
+            raise LocalEntryNotFoundError("the bundle is not cached and the Hub is unreachable")
+        legacy_model = {**LEGACY_MODEL, "bert_model_id": "bert"}
+        return str(_write_config(tmp_path / repo_id / "snapshots" / "revision", legacy_model))
+
+    monkeypatch.setattr(download_utils, "hf_hub_download", fake_download)
+    hps = download_utils.load_or_download_config("KR")
+
+    assert getattr(hps, "config_source", None) is None
+    assert hps.model.mxq_layout is None
 
 
 @pytest.fixture
