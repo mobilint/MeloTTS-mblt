@@ -65,20 +65,31 @@ def test_config_comes_from_the_language_bundle_repository_or_its_legacy_fallback
     assert hps.model.mxq_layout == ("bucketed-v1" if expected_repo_id.endswith("-aries-rb") else None)
 
 
-def test_unreachable_hub_loads_the_cached_legacy_model_when_the_bundle_is_not_cached(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("legacy_cached", [True, False])
+def test_unreachable_hub_loads_only_an_already_cached_legacy_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, legacy_cached
 ) -> None:
-    def fake_download(repo_id, filename, **_kwargs):
+    requests = []
+
+    def fake_download(repo_id, filename, *, local_files_only=False, **_kwargs):
+        requests.append((repo_id, local_files_only))
         if repo_id.endswith("-aries-rb"):
             raise LocalEntryNotFoundError("the bundle is not cached and the Hub is unreachable")
+        if not legacy_cached:
+            raise LocalEntryNotFoundError("the legacy model is not cached")
         legacy_model = {**LEGACY_MODEL, "bert_model_id": "bert"}
         return str(_write_config(tmp_path / repo_id / "snapshots" / "revision", legacy_model))
 
     monkeypatch.setattr(download_utils, "hf_hub_download", fake_download)
-    hps = download_utils.load_or_download_config("KR")
-
-    assert getattr(hps, "config_source", None) is None
-    assert hps.model.mxq_layout is None
+    if legacy_cached:
+        with pytest.warns(UserWarning, match="mobilint/MeloTTS-Korean-aries-rb"):
+            hps = download_utils.load_or_download_config("KR")
+        assert getattr(hps, "config_source", None) is None
+        assert hps.model.mxq_layout is None
+    else:
+        with pytest.raises(LocalEntryNotFoundError, match="the bundle is not cached"):
+            download_utils.load_or_download_config("KR")
+    assert requests == [("mobilint/MeloTTS-Korean-aries-rb", False), ("mobilint/MeloTTS-Korean", True)]
 
 
 @pytest.fixture

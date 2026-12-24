@@ -1,5 +1,6 @@
 import json
 import os
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,23 +50,30 @@ def load_or_download_config(locale, config_path=None, local_files_only=False, ta
     if config_path is None:
         repo_id = LANG_TO_HF_REPO_ID[language]
         bundle_repo_id = BUNDLE_HF_REPO_ID.get((language, target_device or "aries-rb"))
-        bundle_lookup_error = None
         if bundle_repo_id is not None:
             try:
                 config_path = hf_hub_download(bundle_repo_id, "config.json", local_files_only=local_files_only)
             except GatedRepoError:
                 raise
-            except LocalEntryNotFoundError as error:
-                bundle_lookup_error = error  # Not cached and the Hub is unreachable; a cached legacy model still loads.
+            except LocalEntryNotFoundError:
+                if not local_files_only:
+                    # The Hub is unreachable and the bundle is not cached: only an already cached legacy model loads.
+                    try:
+                        config_path = hf_hub_download(repo_id, "config.json", local_files_only=True)
+                    except LocalEntryNotFoundError:
+                        pass
+                    if config_path is None:
+                        raise
+                    warnings.warn(
+                        f"Could not reach {bundle_repo_id}; loading the cached legacy model {repo_id} instead.",
+                        stacklevel=2,
+                    )
             except RepositoryNotFoundError:
                 pass  # The bundled model has not been published; use the legacy repository.
             else:
                 repo_id = bundle_repo_id
         if config_path is None:
-            try:
-                config_path = hf_hub_download(repo_id, "config.json", local_files_only=local_files_only)
-            except LocalEntryNotFoundError as error:
-                raise error from bundle_lookup_error
+            config_path = hf_hub_download(repo_id, "config.json", local_files_only=local_files_only)
     hps = get_hparams_from_file(config_path)
     if repo_id in BUNDLE_HF_REPO_ID.values() or hps.model.mxq_layout == "bucketed-v1":
         # A newly renamed repository may still serve the legacy config before the bundle is published.

@@ -6,6 +6,8 @@
   the target device, an optional `language`, and an optional `model.bert_files` list of host BERT files.
 - On `aries-rb`, `KR` prefers the `mobilint/MeloTTS-Korean-aries-rb` bundle once it is published and otherwise keeps
   using `mobilint/MeloTTS-Korean`.
+- When a bundle is not cached and the Hub is unreachable, load an already cached legacy model with a warning instead
+  of failing (English and Korean).
 
 ## 0.1.0
 
