@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Reduce host-side latency of NPU speech synthesis for English and Korean. Sentence splitting and the synthesized
   audio are unchanged.
