@@ -22,7 +22,7 @@ from .download_utils import (
 )
 from .models import MobilintSynthesizerTrn
 from .split_utils import split_sentence
-from .text.cleaner import clean_text, language_module_map
+from .text.cleaner import count_bert_tokens, language_module_map
 
 
 def _describe_value(value):
@@ -244,12 +244,15 @@ class TTS(nn.Module):
 
     @staticmethod
     def audio_numpy_concat(segment_data_list, sr, speed=1.0):
-        audio_segments = []
-        for segment_data in segment_data_list:
-            audio_segments += segment_data.reshape(-1).tolist()
-            audio_segments += [0] * int((sr * 0.05) / speed)
-        audio_segments = np.array(audio_segments).astype(np.float32)
-        return audio_segments
+        segments = [segment.reshape(-1) for segment in segment_data_list]
+        silence_samples = max(0, int((sr * 0.05) / speed)) if segments else 0
+        audio = np.zeros(sum(segment.size + silence_samples for segment in segments), dtype=np.float32)
+        offset = 0
+        for segment in segments:
+            end = offset + segment.size
+            audio[offset:end] = segment
+            offset = end + silence_samples
+        return audio
 
     @staticmethod
     def split_sentences_into_pieces(text, language, quiet=False):
@@ -264,8 +267,7 @@ class TTS(nn.Module):
         """Number of BERT tokens (special tokens included) the text produces after normalization."""
         if language in ["EN", "ZH_MIX_EN"]:
             text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
-        _, _, _, word2ph = clean_text(text, language, tokenizer=self.tokenizer)
-        return len(word2ph)
+        return count_bert_tokens(text, language, self.tokenizer)
 
     def _bert_max_tokens(self):
         config = getattr(getattr(self, "bert", None), "config", None)

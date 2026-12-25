@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Reduce host-side latency of NPU speech synthesis for English and Korean. Sentence splitting and the synthesized
+  audio are unchanged.
+
 ## 0.1.1
 
 - Load a `bucketed-v1` bundle of any language with a text front end (English, Korean) from what its config declares:
