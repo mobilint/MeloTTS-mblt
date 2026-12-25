@@ -8,6 +8,8 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=SyntaxWarning)
 
 import re
+from functools import lru_cache
+from importlib.metadata import version
 
 from anyascii import anyascii
 from g2pkk import G2p as OriginalG2p
@@ -20,6 +22,13 @@ from .ko_dictionary import english_dictionary, etc_dictionary
 
 
 class G2p(OriginalG2p):
+    def __init__(self) -> None:
+        super().__init__()
+        # In g2pkk 0.1.2 the table is private and applied in order via re.sub.
+        # Keep the compiled patterns so the stdlib regex cache cannot evict them.
+        if version("g2pkk") == "0.1.2":
+            self.table = [(re.compile(pattern), replacement, rules) for pattern, replacement, rules in self.table]
+
     def check_mecab(self):
         spam_spec = importlib.util.find_spec("mecab")
         non_found = spam_spec is None
@@ -69,6 +78,15 @@ def normalize_english(text):
 g2p_kr = None
 
 
+def _hangeul_phonemes(g2p: G2p, text: str) -> str:
+    return "".join(hangul_to_jamo(g2p(normalize(text))))
+
+
+# Keep the full G2P rules and the original token group boundary. Key by engine
+# as well as text so a replacement dictionary/engine cannot reuse old results.
+_cached_hangeul_phonemes = lru_cache(maxsize=4096)(_hangeul_phonemes)
+
+
 def korean_text_to_phonemes(text, character: str = "hangeul") -> str:
     """
 
@@ -92,10 +110,10 @@ def korean_text_to_phonemes(text, character: str = "hangeul") -> str:
         text = anyascii(text)
         return text
 
-    text = normalize(text)
-    text = g2p_kr(text)
-    text = list(hangul_to_jamo(text))  # '하늘' --> ['ᄒ', 'ᅡ', 'ᄂ', 'ᅳ', 'ᆯ']
-    return "".join(text)
+    # WordPiece groups are short; avoid retaining arbitrarily long API inputs.
+    if len(text) <= 64:
+        return _cached_hangeul_phonemes(g2p_kr, text)
+    return _hangeul_phonemes(g2p_kr, text)
 
 
 def text_normalize(text):
