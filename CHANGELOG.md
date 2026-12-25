@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- 영어와 한국어의 NPU 음성 합성 지연을 줄였습니다. 문장 분할과 출력 음성은 그대로 유지합니다.
+- Reduce host-side latency of NPU speech synthesis for English and Korean. Sentence splitting and the synthesized
+  audio are unchanged.
 
 ## 0.1.1
 
