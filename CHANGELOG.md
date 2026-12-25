@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 영어와 한국어의 NPU 음성 합성 지연을 줄였습니다. 문장 분할과 출력 음성은 그대로 유지합니다.
+
 ## 0.1.1
 
 - Load a `bucketed-v1` bundle of any language with a text front end (English, Korean) from what its config declares:
